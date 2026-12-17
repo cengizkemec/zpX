@@ -1,0 +1,7 @@
+# The original C#/WPF sources (v0.10.2) are kept for reference only.
+# Exclude them from GitHub's language statistics so the repository is
+# reported as the Rust project it is today.
+legacy-dotnet/** linguist-vendored
+
+# Keep the Cargo lockfile out of diffs and language stats.
+Cargo.lock linguist-generated
