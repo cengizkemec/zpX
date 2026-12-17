@@ -15,6 +15,28 @@ Version **1.0.0** is a complete rewrite in **Rust** using [`egui`](https://githu
 
 ---
 
+## Screenshots
+
+**File manager — dark theme**
+
+![zpX file manager in dark theme](docs/screenshots/file-manager-dark.png)
+
+**File manager — light theme**
+
+![zpX file manager in light theme](docs/screenshots/file-manager-light.png)
+
+**Archive browser**
+
+![Browsing a ZIP archive in zpX](docs/screenshots/archive-browser-dark.png)
+
+**Context menu**
+
+![zpX context menu](docs/screenshots/context-menu-dark.png)
+
+<sub>Captured from the macOS build of zpX 1.0.0.</sub>
+
+---
+
 ## Download zpX 1.0.0
 
 Get the build for your platform from the [v1.0.0 release](https://github.com/cengizkemec/zpX/releases/tag/v1.0.0):
@@ -197,6 +219,7 @@ assets/            Multi-resolution app icon (.ico, .icns, .png)
 installer/         Inno Setup script and Linux .desktop entry
 scripts/           Icon generator, localization generator, macOS bundler
 legacy-dotnet/     Original C#/WPF implementation (v0.10.2, reference only)
+docs/screenshots/  Application screenshots used in this README
 .github/workflows/ CI and release pipelines
 ```
 
