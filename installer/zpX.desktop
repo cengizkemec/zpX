@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=zpX
+GenericName=Archive Manager
+Comment=A modern, fast archive manager and file manager
+Exec=zpX %F
+Icon=zpX
+Terminal=false
+Categories=Utility;Archiver;FileTools;
+Keywords=archive;zip;extract;compress;7z;rar;tar;zpx;
+MimeType=application/zip;application/x-7z-compressed;application/x-rar-compressed;application/x-tar;application/gzip;application/x-bzip2;application/x-xz;application/zstd;
+StartupWMClass=zpX

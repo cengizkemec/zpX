@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $exe = "target/x86_64-pc-windows-msvc/release/zpX.exe"
+          New-Item -ItemType Directory -Force dist, publish, portable | Out-Null
+          Copy-Item $exe "publish/zpX.exe"
+          Copy-Item LICENSE "publish/LICENSE.txt"
+          Copy-Item $exe "portable/zpX.exe"
+          Copy-Item LICENSE "portable/LICENSE.txt"
+          Compress-Archive -Path "portable\zpX.exe", "portable\LICENSE.txt" -DestinationPath "dist/zpX-$version-windows-x64.zip" -Force
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\zpX.iss"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          path: |
+            dist/zpX-*-windows-x64.zip
+            dist/zpX-*-windows-x64-setup.exe
+          if-no-files-found: error
+
+  macos:
+    name: macOS x64 + arm64
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build and package
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          for pair in "x86_64-apple-darwin:x64" "aarch64-apple-darwin:arm64"; do
+            target="${pair%%:*}"
+            arch="${pair##*:}"
+            cargo build --release --locked --target "$target"
+            scripts/make_macos_app.sh "target/$target/release/zpX" "dist/zpX.app" "$version"
+            ditto -c -k --norsrc --noqtn --keepParent "dist/zpX.app" "dist/zpX-$version-macos-$arch.zip"
+            rm -rf "dist/zpX.app"
+          done
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-artifacts
+          path: dist/zpX-*-macos-*.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libssl-dev libgtk-3-dev libx11-dev libwayland-dev \
+            libgl1-mesa-dev libegl1-mesa-dev pkg-config
+
+      - name: Build release
+        run: cargo build --release --locked --target x86_64-unknown-linux-gnu
+
+      - name: Package tarball
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          stage="stage/zpX-$version-linux-x64"
+          mkdir -p "$stage" dist
+          cp target/x86_64-unknown-linux-gnu/release/zpX "$stage/zpX"
+          cp LICENSE README.md "$stage/"
+          cp installer/zpX.desktop "$stage/zpX.desktop"
+          cp assets/app.png "$stage/zpX.png"
+          tar -czf "dist/zpX-$version-linux-x64.tar.gz" -C stage "zpX-$version-linux-x64"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: dist/zpX-*-linux-x64.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: List artifacts
+        run: ls -lh artifacts
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" artifacts/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "zpX ${GITHUB_REF_NAME}" \
+            --generate-notes
